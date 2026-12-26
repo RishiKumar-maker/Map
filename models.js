@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import {M} from './materials.js';
+import {greatHall,sanmon} from './temple-complex.js';
+import {pagoda,phoenixHall,stiltHall} from './landmarks.js';
+import {residence,entrance,teahouse,smallBridge} from './village.js';
+import {temple} from './kit.js';
+import {greatBridge} from './great-bridge.js';
 function box(g,w,h,d,mat,x=0,y=0,z=0){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);o.position.set(x,y+h/2,z);o.castShadow=o.receiveShadow=true;g.add(o);return o}
 function roof(g,w,d,h,y){const o=new THREE.Mesh(new THREE.CylinderGeometry(.25,.707,1,4).rotateY(Math.PI/4),M.roof);o.scale.set(w*1.3,h,d*1.3);o.position.y=y+h/2;o.castShadow=true;g.add(o)}
 export function building(b){
@@ -17,5 +22,5 @@ export function bridge(b){
   return g;
 }
 // Each build step adds its finished model here, e.g. {GREAT: greatBridge}
-const finished={};
-export function createModel(spec){const g=(finished[spec.id]||(spec.span?bridge:building))(spec);g.name=spec.id;return g}
+const finished={GREAT:greatBridge,HALL:greatHall,SANMON:sanmon,PAGODA:pagoda,PHOENIX:phoenixHall,STAGE:stiltHall,R1:residence,R2:residence,R3:residence,R4:residence,GATE:entrance,TEA:teahouse,BR2:smallBridge,BR3:smallBridge};
+export function createModel(spec){const g=(finished[spec.id]||(spec.span?bridge:temple))(spec);g.name=spec.id;return g}

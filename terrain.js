@@ -44,7 +44,7 @@ export function createTerrain(L){
       if(i<160){const k=i*2;idx.push(k,k+2,k+1,k+1,k+2,k+3)}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(idx);group.add(new THREE.Mesh(g,mat))}
   // terraces with sloped stone walls
-  for(const [x0,z0,x1,z1,y] of L.terraces_x0z0x1z1y){const w=x1-x0,d=z1-z0,g=new THREE.BoxGeometry(w,y,d),q=g.attributes.position,uv=g.attributes.uv,dim=[[d,y],[d,y],[w,d],[w,d],[w,y],[w,y]];
+  for(const [x0,z0,x1,z1,y,stilts] of L.terraces_x0z0x1z1y){if(stilts)continue;const w=x1-x0,d=z1-z0,g=new THREE.BoxGeometry(w,y,d),q=g.attributes.position,uv=g.attributes.uv,dim=[[d,y],[d,y],[w,d],[w,d],[w,y],[w,y]];
     for(let i=0;i<q.count;i++){if(q.getY(i)<0){q.setX(i,q.getX(i)+Math.sign(q.getX(i))*.8);q.setZ(i,q.getZ(i)+Math.sign(q.getZ(i))*.8)}
       uv.setXY(i,uv.getX(i)*dim[i>>2][0]/8,uv.getY(i)*dim[i>>2][1]/8)}
     g.computeVertexNormals();add(g,M.stone,(x0+x1)/2,y/2,(z0+z1)/2);box(w,.3,d,M.paving,(x0+x1)/2,y-.1,(z0+z1)/2)}
