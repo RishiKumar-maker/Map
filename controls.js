@@ -18,7 +18,7 @@ export function createExplorer(camera,el,L,terrain){
   return {
     setMode(m){release();mode=m;if(m==='walk'){feet=terrain.height(pos.x,pos.z);if(feet<-1||blocked(pos.x,pos.z))spawn();else pos.y=feet+1.7}},
     shot(s){look=look||pos.clone();look.set(0,0,-30).applyQuaternion(camera.quaternion).add(pos);mode='shot';goal=s},
-    update(dt){
+    update(dt){const want=mode==='shot'?goal.fov||60:60;if(Math.abs(camera.fov-want)>.05){camera.fov+=(want-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix()}
       if(mode==='shot'){const k=1-Math.exp(-2*dt),[a,b,c]=goal.pos,[x,y,z]=goal.look;
         pos.lerp({x:a,y:b,z:c},k);look.lerp({x,y,z},k);camera.lookAt(look);return}
       const down=(...c)=>c.some(n=>keys[n])?1:0, clamp=v=>Math.max(-1,Math.min(1,v));

@@ -36,7 +36,6 @@ export function createTerrain(L){
     col.push(c.r,c.g,c.b)}
   geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
   add(geo,M.ground,0,0,0).castShadow=false;
-  add(new THREE.PlaneGeometry(400,400).rotateX(-Math.PI/2),M.water,0,-.7,0).castShadow=false;
   add(new THREE.CircleGeometry(900,48).rotateX(-Math.PI/2),M.outer,0,-3,0);
   // distant ridges, lower to the south
   for(const [r,h,mat] of[[330,80,M.far1],[470,150,M.far2]]){const v=[],idx=[];
