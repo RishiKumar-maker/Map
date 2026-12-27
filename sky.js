@@ -34,6 +34,30 @@ function body(name,dir,radius,map,halos){
 export function createSky(rules){
   const sun=body('sun',direction(rules.sun),22,sunMap(),[[130,'255,236,170',.95,false],[420,'255,170,90',.55,false]]);
   const moon=body('moon',direction(rules.moon),27,moonMap(),[[140,'190,208,255',.55,true],[360,'120,145,230',.3,true]]);
-  const group=new THREE.Group();group.name='sky';group.add(sun,moon);
-  return{group,sun,moon};
+  const group=new THREE.Group();group.name='sky';const clouds=createClouds();group.add(sun,moon,clouds);
+  return{group,sun,moon,clouds};
+}
+// one dome and one small noise texture: cheap, and hidden pixels are never shaded
+function createClouds(){
+  const n=256, hash=(x,y,p)=>{const s=Math.sin((x%p)*127.1+(y%p)*311.7)*43758.5453;return s-Math.floor(s)};
+  const noise=(x,y,p)=>{const i=Math.floor(x),j=Math.floor(y),u=(x-i)**2*(3-2*(x-i)),v=(y-j)**2*(3-2*(y-j));
+    return(hash(i,j,p)*(1-u)+hash(i+1,j,p)*u)*(1-v)+(hash(i,j+1,p)*(1-u)+hash(i+1,j+1,p)*u)*v};
+  const map=canvas(n,n,g=>{const img=g.createImageData(n,n);
+    for(let y=0;y<n;y++)for(let x=0;x<n;x++){let s=0,a=.5,p=4;for(let o=0;o<5;o++){s+=a*noise(x/n*p,y/n*p,p);a*=.5;p*=2}
+      img.data.set([s*255,s*255,s*255,255],(y*n+x)*4)}
+    g.putImageData(img,0,0)});
+  map.colorSpace=THREE.NoColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;
+  const material=new THREE.ShaderMaterial({side:THREE.BackSide,transparent:true,depthWrite:false,
+    uniforms:{map:{value:map},time:{value:0},color:{value:new THREE.Color('#fff1ea')},opacity:{value:.92}},
+    vertexShader:`varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`uniform sampler2D map;uniform float time,opacity;uniform vec3 color;varying vec3 d;
+    void main(){vec3 v=normalize(d);vec2 p=v.xz/(v.y+.18)*.22;
+    float s=texture2D(map,p+vec2(time*.004,0.)).r*.72+texture2D(map,p*2.7+vec2(time*.009,time*.003)).r*.28;
+    gl_FragColor=vec4(color*(.85+.3*smoothstep(.5,.8,s)),smoothstep(.5,.72,s)*smoothstep(.02,.2,v.y)*opacity);
+    #include <colorspace_fragment>
+    }`});
+  const dome=new THREE.Mesh(new THREE.SphereGeometry(870,32,12,0,Math.PI*2,0,Math.PI/2),material);
+  dome.name='clouds';dome.frustumCulled=false;dome.renderOrder=-.5;
+  dome.onBeforeRender=(r,scene,camera)=>{material.uniforms.time.value=performance.now()/1000;dome.position.copy(camera.position);dome.updateMatrixWorld()};
+  return dome;
 }

@@ -27,8 +27,9 @@ const models=[...L.buildings,...L.bridges].map(s=>mergeStatic(createModel(s)));
 const still=new THREE.Mesh(new THREE.PlaneGeometry(400,400).rotateX(-Math.PI/2),M.water);still.position.y=-.7;still.visible=false;
 // one draw call per material for all static geometry; the separate originals are kept for export
 const batch=new THREE.Group();batch.add(...[ground,court,...models].map(o=>o.clone(true)));
-scene.add(mergeStatic(batch),details.group,sakura.group,water.group,still);
-optimise(scene,batch,details.group,water.group.children[0],sakura);
+scene.add(mergeStatic(batch),details.group,sakura.group,water.group,still,terrain.tiles);
+const cull=optimise(scene,batch,details.group,water.group.children[0],sakura,L.canal.path,L.screens);
+let range=1;
 const explorer=createExplorer(camera,renderer.domElement,L,terrain), tour=createTour(camera,L.tour);
 const endTour=()=>{if(tour.on){tour.stop();explorer.takeOver()}};
 renderer.domElement.addEventListener('pointerdown',endTour);addEventListener('keydown',endTour);
@@ -39,14 +40,14 @@ const ui=document.getElementById('ui');
 const button=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();b.blur()};ui.append(b);return b};
 button('▶ Tour',()=>tour.start());button('Walk',()=>explorer.setMode('walk'));button('Fly',()=>explorer.setMode('fly'));
 L.camera_shots.forEach(s=>button(s.name,()=>explorer.shot(s)));
-button('Day / Night',()=>{setNight(night=!night,water);renderer.shadowMap.needsUpdate=true});
+button('Day / Night',()=>{setNight(night=!night,water);cull.reset();renderer.shadowMap.needsUpdate=true});
 const quality=button('Reflections',()=>{high=!high;showWater()});
 function showWater(){water.group.children[0].visible=high;still.visible=!high;quality.textContent=`Reflections: ${high?'on':'off'}`}
 showWater();
 const menu=document.createElement('select');
 menu.append(new Option('Export GLB…',''),new Option('Whole map','all'),new Option('Sakura tree + LODs','tree'),new Option('Sun','sun'),new Option('Moon','moon'),...[...L.buildings,...L.bridges].map(b=>new Option(b.name,b.id)));
 menu.onchange=async()=>{const id=menu.value;menu.value='';menu.blur();if(!id)return;
-  try{if(id==='sun'||id==='moon')await exportGLB([scene.getObjectByName(id)],id);else if(id==='tree')await exportGLB([sakura.lodAsset()],'sakura-tree-lods');else if(id==='all')await exportGLB([ground,court,details.group,sakura.group,still,...models],'sakura-temple-valley');
+  try{if(id==='sun'||id==='moon')await exportGLB([scene.getObjectByName(id)],id);else if(id==='tree')await exportGLB([sakura.lodAsset()],'sakura-tree-lods');else if(id==='all')await exportGLB([terrain.tiles,ground,court,details.group,sakura.group,still,...models],'sakura-temple-valley');
     else await exportGLB([models.find(m=>m.name===id)],id)}catch(e){alert('Export failed: '+e.message)}};
 ui.append(menu);
 setTimeout(()=>document.getElementById('hint').hidden=true,8000);
@@ -55,7 +56,7 @@ const hint=document.getElementById('hint'), help=hint.textContent;hint.textConte
 for(const n of[true,false]){setNight(n,water);await renderer.compileAsync(scene,camera)}
 hint.textContent=help;
 // steady frame rate: cap plus automatic quality (see perf.js)
-const perf=createPerf(q=>{ratio=q.scale;sakura.quality(q.lod,q.petals);reflection.every=q.reflect;resize()},phone);
+const perf=createPerf(q=>{ratio=q.scale;sakura.quality(q.lod,q.petals);range=q.lod;reflection.every=q.reflect;resize()},phone);
 const mode=button('',()=>{perf.cycle();label()}), cap=button('',()=>{perf.target=perf.target===30?60:30;label()});
 const label=()=>{mode.textContent=`Quality: ${perf.name}`;cap.textContent=`Cap: ${perf.target} fps`};label();
 let bench=null;
@@ -68,7 +69,7 @@ let frames=0,since=performance.now();
 renderer.setAnimationLoop(now=>{
   const dt=perf.tick(now);if(!dt)return;
   if(tour.on)tour.update(bench?dt*2.7:dt);else explorer.update(dt);
-  water.update(dt);sakura.update(dt);complex.update(dt);details.update(dt);
+  water.update(dt);cull(camera,range);sakura.update(dt,camera);complex.update(dt);details.update(dt);
   renderer.info.reset();renderer.render(scene,camera);
   const {calls,triangles}=renderer.info.render, stats=()=>`${calls} draws, ${Math.round(triangles/1000)}k triangles`;
   frames++;

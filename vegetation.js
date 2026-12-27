@@ -205,7 +205,7 @@ export function createSakura(L,terrain){
     for(const c of lods){
       if(on){c.kept=c.mesh.count;c.geo=c.mesh.geometry;c.mesh.geometry=c.geos[2];c.mesh.count=Math.ceil(c.mesh.userData.full*KEEP[2])}
       else{c.mesh.geometry=c.geo;c.mesh.count=c.kept}}
-  },update(dt){
+  },update(dt,camera){if(camera){view.copy(camera.position);view.seen=true}
     time.value+=dt;
     if(!view.seen)return;
     for(const c of lods){

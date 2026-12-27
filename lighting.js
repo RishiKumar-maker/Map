@@ -19,6 +19,7 @@ export function createRig(scene,rules){
     M.far1.color.set(night?'#19243d':'#6d7f78');M.far2.color.set(night?'#232e50':'#8d98a6');
     water?.group.children[0].material.uniforms.sunColor.value.set(night?'#5a6fb0':'#ffd3a0');
     sky.sun.visible=!night;sky.moon.visible=night;
+    sky.clouds.material.uniforms.color.value.set(night?'#3a4670':'#fff1ea');sky.clouds.material.uniforms.opacity.value=night?.7:.92;
     // moonlight comes from the moon's side, but higher, so the north mountains don't shade the temple
     const dir=direction(night?{compass_deg:rules.moon.compass_deg,elevation_deg:40}:rules.sun);
     sun.position.copy(dir).multiplyScalar(350);

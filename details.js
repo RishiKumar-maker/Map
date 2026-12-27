@@ -20,6 +20,9 @@ export function createDetails(L,terrain){
     if(!(Math.abs(x)>148||z<-148)||Math.hypot(x-164,z+104)<19||Math.hypot(x-144,z-8)<14||Math.sin(x*.11)+Math.cos(z*.13)<-1)continue;
     const y=terrain.height(x,z);if(y<-.5)continue;
     (i%11?pines:wild).push([x,y,z,rnd(1.35,.7),rnd(6.3)])}
+  // wooded screens that hide the side areas from the approach
+  for(const [x0,z0,x1,z1] of L.screens||[])for(let i=0;i<90;i++){const k=rnd(), x=x0+(x1-x0)*k+rnd(4,-4), z=z0+(z1-z0)*k+rnd(5,-5);
+    (i%6?pines:wild).push([x,terrain.height(x,z)-.4,z,rnd(1.1,.6),rnd(6.3)])}
   const trunk=new THREE.CylinderGeometry(.2,.32,1.8,5).translate(0,.9,0);
   scatter(mergeGeometries([0,1,2].map(i=>new THREE.ConeGeometry(2.2-i*.5,3,7).translate(0,2.4+i*1.5,0))),M.pine,pines,['#ffffff','#cfe8c0','#a8c8b0','#eef0c0']);
   scatter(new THREE.IcosahedronGeometry(2.5,0).scale(1,.8,1).translate(0,2.9,0),M.sakura,wild,['#ffffff','#ffd6e4']);

@@ -10,10 +10,13 @@ function dist(x,z,line){let best=1e9;for(let i=1;i<line.length;i++){const [ax,az
 export function createTerrain(L){
   const P=L.canal.path,R=L.canal.width/2;
   const wet=(x,z,in_=0)=>dist(x,z,P)<R-in_||L.ponds_xzr.some(([a,b,r])=>Math.hypot(x-a,z-b)<r-in_);
+  const screens=(L.screens||[]).map(([x0,z0,x1,z1,H])=>({H,line:[[x0,z0],[x1,z1]]}));
   function ground(x,z){
     if(wet(x,z))return -L.canal.depth;
     const north=clamp((-148-z)/45,0,1)*75, side=clamp((Math.abs(x)-158)/38,0,1)*clamp((90-z)/70,0,1)*40;
-    return Math.max(north,side)*(.35+ridged(x/45,z/45)*.9);
+    let h=Math.max(north,side)*(.35+ridged(x/45,z/45)*.9);
+    for(const s of screens)h=Math.max(h,s.H*clamp((8-dist(x,z,s.line))/5.5,0,1));
+    return h;
   }
   const onBridge=(b,x,z,pad=0)=>Math.abs(x-b.x)<b.width/2+pad&&Math.abs(z-b.z)<b.span/2;
   function height(x,z){
@@ -27,15 +30,21 @@ export function createTerrain(L){
   const group=new THREE.Group();
   const add=(geo,mat,x,y,z)=>{const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;group.add(o);return o};
   const box=(w,h,d,mat,x,y,z)=>add(new THREE.BoxGeometry(w,h,d),mat,x,y,z);
-  // valley and mountains
-  const geo=new THREE.PlaneGeometry(400,400,240,240).rotateX(-Math.PI/2),p=geo.attributes.position,col=[],c=new THREE.Color();
-  for(let i=0;i<p.count;i++)p.setY(i,ground(p.getX(i),p.getZ(i)));
-  geo.computeVertexNormals();
-  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=p.getY(i);
-    c.set(h<-1?'#5d5344':geo.attributes.normal.getY(i)<.7?'#77736a':h>8?'#4f6a42':L.roads.some(r=>dist(x,z,r)<3)?'#c4a878':'#83a05c').offsetHSL(0,0,(noise(x/9,z/9)-.5)*.09);
-    col.push(c.r,c.g,c.b)}
-  geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
-  add(geo,M.ground,0,0,0).castShadow=false;
+  // valley and mountains: tiles with a fine and a coarse level, swapped by distance
+  const tiles=new THREE.Group(), c=new THREE.Color(), S=400/6, E=1.5;
+  const tile=(cx,cz,n)=>{
+    const geo=new THREE.PlaneGeometry(S,S,n+2,n+2).rotateX(-Math.PI/2), p=geo.attributes.position, nor=geo.attributes.normal, col=[];
+    const at=i=>-S/2+Math.max(0,Math.min(n,i-1))*S/n;
+    for(let k=0;k<p.count;k++){
+      const i=k%(n+3), j=Math.floor(k/(n+3)), x=cx+at(i), z=cz+at(j), h=ground(x,z), skirt=i<1||j<1||i>n+1||j>n+1; // skirt hides seams
+      const nx=ground(x-E,z)-ground(x+E,z), nz=ground(x,z-E)-ground(x,z+E), len=Math.hypot(nx,2*E,nz);
+      p.setXYZ(k,at(i),h-(skirt?8:0),at(j));nor.setXYZ(k,nx/len,2*E/len,nz/len);
+      c.set(h<-1?'#5d5344':2*E/len<.7&&(Math.abs(x)>150||z<-140)?'#77736a':h>8?'#4f6a42':L.roads.some(r=>dist(x,z,r)<3)?'#c4a878':'#83a05c').offsetHSL(0,0,(noise(x/9,z/9)-.5)*.09);
+      col.push(c.r,c.g,c.b)}
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+    const mesh=new THREE.Mesh(geo,M.ground);mesh.receiveShadow=true;return mesh};
+  for(let i=0;i<6;i++)for(let j=0;j<6;j++){const cx=-200+S*(i+.5), cz=-200+S*(j+.5), lod=new THREE.LOD();
+    lod.position.set(cx,0,cz);lod.addLevel(tile(cx,cz,40),0);lod.addLevel(tile(cx,cz,16),130);tiles.add(lod)}
   add(new THREE.CircleGeometry(900,48).rotateX(-Math.PI/2),M.outer,0,-3,0);
   // distant ridges, lower to the south
   for(const [r,h,mat] of[[330,80,M.far1],[470,150,M.far2]]){const v=[],idx=[];
@@ -66,5 +75,5 @@ export function createTerrain(L){
   const rocks=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1),M.rock,keep.length),o=new THREE.Object3D();
   keep.forEach(([x,z],i)=>{o.position.set(x,-.35,z);o.rotation.set(hash(x,z)*3,hash(z,x)*6,0);o.scale.set(.6+hash(i,1)*.6,.5+hash(i,2)*.5,.6+hash(i,3)*.6);o.updateMatrix();rocks.setMatrixAt(i,o.matrix)});
   rocks.castShadow=rocks.receiveShadow=true;group.add(rocks);
-  return {group,height};
+  return {group,tiles,height};
 }
