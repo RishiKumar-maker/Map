@@ -11,15 +11,15 @@ function pine(K,x,z,s){
 }
 // flowering shrubs, instanced to stay light
 export function bushes(g,spots){
-  const o=new THREE.Object3D(), c=new THREE.Color();
+  const n=16, o=new THREE.Object3D(), c=new THREE.Color();
   const leaf=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.7,1),M.bush,spots.length);
-  const bloom=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.13,0),M.flower,spots.length*16);
+  const bloom=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.13,0),M.flower,spots.length*n);
   spots.forEach(([x,z],i)=>{o.position.set(x,.35,z);o.scale.set(1.2,.75,1.2);o.updateMatrix();leaf.setMatrixAt(i,o.matrix);
     c.set(['#9b6fd0','#f08ab0','#fff2f6'][i%3]);
-    for(let j=0;j<16;j++){const a=j*2.4,r=Math.sqrt((j+.5)/16)*.8;
+    for(let j=0;j<n;j++){const a=j*2.4,r=Math.sqrt((j+.5)/n)*.8;
       o.position.set(x+Math.cos(a)*r,.35+Math.sqrt(1-r*r)*.55,z+Math.sin(a)*r);o.scale.setScalar(1);o.updateMatrix();
-      bloom.setMatrixAt(i*16+j,o.matrix);bloom.setColorAt(i*16+j,c)}});
-  g.add(leaf,bloom);
+      bloom.setMatrixAt(i*n+j,o.matrix);bloom.setColorAt(i*n+j,c)}});
+  leaf.userData.noReflect=bloom.userData.noReflect=true;g.add(leaf,bloom);
 }
 function wall(K,x0,z0,x1,z1){
   const len=Math.hypot(x1-x0,z1-z0), turn=Math.atan2(x1-x0,z1-z0), x=(x0+x1)/2, z=(z0+z1)/2;

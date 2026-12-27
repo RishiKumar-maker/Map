@@ -60,6 +60,6 @@ export function createComplex(L,terrain){
   const smoke=new THREE.Points(geo,new THREE.PointsMaterial({map:new THREE.CanvasTexture(c),color:'#cfc8c0',size:1.5,transparent:true,opacity:.16,depthWrite:false}));
   smoke.frustumCulled=false;group.add(smoke);
   let t=0;
-  const update=dt=>{t+=dt;for(let i=0;i<N;i++){const k=(t*.11+i/N)%1;pos.set([bx+Math.sin(k*6+i)*k*1.2,by+2.2+k*6,bz+Math.cos(k*5+i)*k*1.2],i*3)}geo.attributes.position.needsUpdate=true};
+  const update=dt=>{t+=dt;for(let i=0;i<N;i++){const k=(t*.11+i/N)%1;pos[i*3]=bx+Math.sin(k*6+i)*k*1.2;pos[i*3+1]=by+2.2+k*6;pos[i*3+2]=bz+Math.cos(k*5+i)*k*1.2}geo.attributes.position.needsUpdate=true};
   return{group,update};
 }

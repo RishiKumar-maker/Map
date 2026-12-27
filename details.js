@@ -5,7 +5,7 @@ import {kit} from './kit.js';
 import {mergeStatic} from './merge.js';
 import {bushes} from './village.js';
 import {lantern} from './temple-complex.js';
-const PI=Math.PI;
+const PI=Math.PI, phone=matchMedia('(pointer:coarse)').matches;
 export function createDetails(L,terrain){
   let s=11;const rnd=(a=1,b=0)=>b+(s=s*16807%2147483647)/2147483647*(a-b);
   const group=new THREE.Group(), o=new THREE.Object3D(), color=new THREE.Color();

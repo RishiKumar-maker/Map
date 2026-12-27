@@ -12,7 +12,7 @@ export function createRig(scene,s){
     scene.background.set(night?'#152044':'#f3cdb4');scene.fog.color.copy(scene.background);
     hemi.color.set(night?'#7189cc':'#cfe0ff');hemi.groundColor.set(night?'#2a2433':'#6b5a40');hemi.intensity=night?.8:1.4;
     sun.color.set(night?'#90a8ea':'#ffd3a0');sun.intensity=night?.7:2.6;
-    warm.forEach(l=>l.intensity=night?l.userData.power:0);
+    warm.forEach(l=>{l.visible=night;l.intensity=night?l.userData.power:0});
     M.window_glow.emissiveIntensity=night?1.5:.2;
     M.far1.color.set(night?'#19243d':'#6d7f78');M.far2.color.set(night?'#232e50':'#8d98a6');
     water?.group.children[0].material.uniforms.sunColor.value.set(night?'#5a6fb0':'#ffd3a0');

@@ -8,11 +8,11 @@ const WIND_SPEED=1.0, WIND_STRENGTH=0.22; // gust rate, and metres of sway at ou
 const PETALS=phone?1600:3200;        // drifting petals
 const FALLEN=phone?3000:5000;        // petals lying on the ground
 const GLOW=1.0;                      // light through the petals
-const NEAR=phone?26:45, MID=phone?65:110;            // detail distances in metres
+const NEAR=phone?24:45, MID=phone?60:110;            // detail distances in metres
 const KEEP=phone?[.85,.6,.4]:[1,.8,.55];             // share of clusters drawn: near, mid, far
 const PALETTE=['#ffbfd2','#ffdce7','#fff6f0','#ff9fbd']; // blush, soft pink, warm white, rose
 // ──────────────────────────────
-const CELL=28, V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), UP=V(0,1,0), X=V(1,0,0);
+const CELL=36, V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), UP=V(0,1,0), X=V(1,0,0);
 let seed=7;const rnd=(a=1,b=0)=>b+(seed=seed*16807%2147483647)/2147483647*(a-b);
 const clamp=v=>Math.max(0,Math.min(1,v));
 // how far a point of the tree bends: trunk anchored, high and outer twigs most
@@ -121,10 +121,10 @@ function shade(mat,key,time,offset,pre=''){
   mat.customProgramCacheKey=()=>'sakura-'+key;
   return mat;
 }
-const petalMaterial=(name)=>new THREE.MeshStandardMaterial({name,vertexColors:true,side:THREE.DoubleSide,roughness:.65,emissive:'#2a0d16'});
+const petalMaterial=name=>new THREE.MeshStandardMaterial({name,vertexColors:true,side:THREE.DoubleSide,emissive:'#2a0d16'});
 
 export function createSakura(L,terrain){
-  const time={value:0}, view=V(), color=new THREE.Color(), o=new THREE.Object3D();
+  const time={value:0}, view=V(), color=new THREE.Color(), o=new THREE.Object3D();let range=1;
   const named=name=>{const g=new THREE.Group();g.name=name;return g};
   const group=named('sakura'), woods=named('sakura-wood'), canopy=named('sakura-canopy');
   const flowerMat=shade(petalMaterial('sakura_petal'),'flower',time,'sway(wp.xyz,aFlex)',
@@ -149,8 +149,8 @@ export function createSakura(L,terrain){
       }
     });
   };
-  for(let v=0;v<3;v++)plant(grow(false),spots.filter((_,i)=>i%3===v),()=>rnd(1.05,.75));
-  plant(grow(true),[[hx,hz]],()=>1.15);
+  for(let v=0;v<3;v++)plant(grow(false),spots.filter((_,i)=>i%3===v),()=>rnd(1.5,1.2));
+  plant(grow(true),[[hx,hz]],()=>1.4);
 
   // one instanced mesh per ground cell, so off-screen cells are culled and distant ones simplified
   const lods=[];
@@ -169,7 +169,7 @@ export function createSakura(L,terrain){
   const pb=builder(.17);pb.flower(new THREE.Matrix4(),2,1);const petal=pb.done();
   const trees=[...spots,[hx,hz]], pick=hero=>hero?[hx,hz]:trees[Math.floor(rnd(trees.length))];
   const fallen=new THREE.InstancedMesh(petal,petalMaterial('sakura_fallen'),FALLEN);
-  for(let i=0;i<FALLEN;i++){const hero=i<FALLEN*.15,[tx,tz]=pick(hero), r=Math.sqrt(rnd())*(hero?9:5), a=rnd(6.3), x=tx+Math.cos(a)*r, z=tz+Math.sin(a)*r;
+  for(let i=0;i<FALLEN;i++){const hero=i<FALLEN*.15,[tx,tz]=pick(hero), r=Math.sqrt(rnd())*(hero?12:7), a=rnd(6.3), x=tx+Math.cos(a)*r, z=tz+Math.sin(a)*r;
     o.position.set(x,terrain.height(x,z)+.04,z);o.rotation.set(0,rnd(6.3),0);o.scale.setScalar(rnd(1.2,.7));o.updateMatrix();
     fallen.setMatrixAt(i,o.matrix);fallen.setColorAt(i,color.set(PALETTE[i%PALETTE.length]))}
   fallen.receiveShadow=true;fallen.frustumCulled=false;fallen.name='sakura-fallen-petals';
@@ -184,15 +184,32 @@ export function createSakura(L,terrain){
   for(let i=0;i<PETALS;i++){const hero=i<PETALS*.15,[tx,tz]=pick(hero);
     o.position.set(tx+rnd(6,-6),terrain.height(tx,tz),tz+rnd(6,-6));o.rotation.set(rnd(6.3),rnd(6.3),0);o.scale.setScalar(rnd(1.1,.7));o.updateMatrix();
     falling.setMatrixAt(i,o.matrix);falling.setColorAt(i,color.set(PALETTE[i%PALETTE.length]));
-    seeds.set([hero?rnd(12,6):rnd(8,4),rnd()],i*2)}
+    seeds.set([hero?rnd(15,8):rnd(11,5),rnd()],i*2)}
   falling.frustumCulled=false;falling.name='sakura-falling-petals';falling.userData.noExport=true;
 
+  fallen.userData.noReflect=falling.userData.noReflect=true;
   group.add(woods,canopy,fallen,falling); // keep falling petals last: the quality button hides it
-  return{group,update(dt){
+  // one tree with three levels of detail, named the way game engines expect
+  const lodAsset=()=>{
+    const tree=grow(false), asset=new THREE.Group();asset.name='SakuraTree';
+    clusters.forEach((geo,l)=>{
+      const level=new THREE.Group();level.name='SakuraTree_LOD'+l;
+      const crown=new THREE.InstancedMesh(geo,flowerMat,Math.ceil(tree.spots.length*KEEP[l]));
+      for(let i=0;i<crown.count;i++){const p=tree.spots[Math.floor(i*tree.spots.length/crown.count)];
+        const n=p.clone().sub(tree.centre).normalize().add(V(0,.5,0)).normalize();
+        o.position.copy(p);o.quaternion.setFromUnitVectors(UP,n);o.scale.setScalar(1);o.updateMatrix();
+        crown.setMatrixAt(i,o.matrix);crown.setColorAt(i,color.set(PALETTE[i%PALETTE.length]))}
+      level.add(new THREE.Mesh(tree.wood,bark),crown);asset.add(level)});
+    return asset};
+  return{group,lodAsset,quality(r,p){range=r;falling.count=Math.ceil(PETALS*p)},reflection(on){ // lighter blossom while the water mirror renders
+    for(const c of lods){
+      if(on){c.kept=c.mesh.count;c.geo=c.mesh.geometry;c.mesh.geometry=c.geos[2];c.mesh.count=Math.ceil(c.mesh.userData.full*KEEP[2])}
+      else{c.mesh.geometry=c.geo;c.mesh.count=c.kept}}
+  },update(dt){
     time.value+=dt;
     if(!view.seen)return;
     for(const c of lods){
-      const d=Math.hypot(c.cx-view.x,c.cz-view.z)-CELL*.7, l=d<NEAR?0:d<MID?1:2;
+      const d=Math.hypot(c.cx-view.x,c.cz-view.z)-CELL*.7, l=d<NEAR*range?0:d<MID*range?1:2;
       c.mesh.geometry=c.geos[l];c.mesh.count=Math.ceil(c.mesh.userData.full*KEEP[l]);
     }
   }};

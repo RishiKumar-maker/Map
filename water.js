@@ -46,9 +46,10 @@ export function createWater(L,res){
       const t=d/q.l,side=s[1]+Math.sin(time*.4+s[3])*.4;
       o.position.set(q.x+q.dx*t-q.dz/q.l*side,-.64,q.z+q.dz*t+q.dx/q.l*side);o.rotation.y=s[3]+time*.2;o.updateMatrix();petals.setMatrixAt(i,o.matrix)});
     petals.instanceMatrix.needsUpdate=true;
-    for(let i=0;i<N;i++){const k=(time*.25+i/N)%1,r=1+k*6,g=i*2.4;mp.set([wx-1+Math.cos(g)*r*.6,-.5+k*5,wz+Math.sin(g)*r],i*3)}
+    for(let i=0;i<N;i++){const k=(time*.25+i/N)%1,r=1+k*6,g=i*2.4;mp[i*3]=wx-1+Math.cos(g)*r*.6;mp[i*3+1]=-.5+k*5;mp[i*3+2]=wz+Math.sin(g)*r}
     mist.attributes.position.needsUpdate=true;
   }
+  spray.userData.noReflect=petals.userData.noReflect=true;
   group.add(water,cliff,sheet,spray,petals);
   return {group,update};
 }
