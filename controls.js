@@ -31,7 +31,7 @@ export function createExplorer(camera,el,L,terrain){
       const dx=(-Math.sin(yaw)*f*flat+Math.cos(yaw)*r)*v, dz=(-Math.cos(yaw)*f*flat-Math.sin(yaw)*r)*v;
       if(mode==='fly'){pos.x+=dx;pos.z+=dz;pos.y+=(Math.sin(pitch)*f+down('KeyE')-down('KeyQ'))*v;pos.y=Math.max(pos.y,terrain.height(pos.x,pos.z)+1)}
       else{for(const [mx,mz] of[[dx,0],[0,dz]]){const x=pos.x+mx,z=pos.z+mz,h=terrain.height(x,z);
-          if(!blocked(x,z)&&Math.abs(h-feet)<.8){pos.x=x;pos.z=z;feet=h}}
+          if(!blocked(x,z)&&!terrain.solid?.(x,z)&&Math.abs(h-feet)<.8){pos.x=x;pos.z=z;feet=h}}
         pos.y=feet+1.7}
       camera.rotation.set(pitch,yaw,0);
     }

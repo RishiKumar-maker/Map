@@ -6,4 +6,4 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script></head>
 <body><canvas id="c"></canvas><div id="ui"></div>
 <div id="hint">WASD move · drag to look · Shift faster · Q/E down/up (fly) · Touch: left side moves, right side looks</div>
-<script type="module" src="./main.js"></script></body></html>
+<script type="module">import(new URLSearchParams(location.search).get('map')==='2'?'./map2.js':'./main.js')</script></body></html>
