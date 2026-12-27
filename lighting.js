@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {M} from './materials.js';
-export function createRig(scene,s){
+import {createSky,direction} from './sky.js';
+export function createRig(scene,rules){
+  const s=rules.sun, sky=createSky(rules);scene.add(sky.group);
   scene.background=new THREE.Color();scene.fog=new THREE.Fog(0,220,1100);
   const hemi=new THREE.HemisphereLight(), sun=new THREE.DirectionalLight(), a=s.compass_deg*Math.PI/180, e=s.elevation_deg*Math.PI/180;
   sun.position.set(Math.sin(a)*Math.cos(e),Math.sin(e),-Math.cos(a)*Math.cos(e)).multiplyScalar(350);
@@ -16,6 +18,11 @@ export function createRig(scene,s){
     M.window_glow.emissiveIntensity=night?1.5:.2;
     M.far1.color.set(night?'#19243d':'#6d7f78');M.far2.color.set(night?'#232e50':'#8d98a6');
     water?.group.children[0].material.uniforms.sunColor.value.set(night?'#5a6fb0':'#ffd3a0');
+    sky.sun.visible=!night;sky.moon.visible=night;
+    // moonlight comes from the moon's side, but higher, so the north mountains don't shade the temple
+    const dir=direction(night?{compass_deg:rules.moon.compass_deg,elevation_deg:40}:rules.sun);
+    sun.position.copy(dir).multiplyScalar(350);
+    water?.group.children[0].material.uniforms.sunDirection.value.copy(dir);
   }
   setNight(false);scene.add(hemi,sun);
   return setNight;
