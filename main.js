@@ -34,7 +34,7 @@ const explorer=createExplorer(camera,renderer.domElement,L,terrain), tour=create
 const endTour=()=>{if(tour.on){tour.stop();explorer.takeOver()}};
 renderer.domElement.addEventListener('pointerdown',endTour);addEventListener('keydown',endTour);
 let high=true,night=false,ratio=Math.min(devicePixelRatio,1.5);
-const resize=()=>{renderer.setPixelRatio(Math.min(devicePixelRatio,ratio));renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()};
+const resize=()=>{renderer.setPixelRatio(Math.min(devicePixelRatio,ratio));renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.userData.fov=camera.fov=Math.min(60,Math.max(38,2*Math.atan(.84/camera.aspect)*180/Math.PI));camera.updateProjectionMatrix()};
 addEventListener('resize',resize);resize();
 const ui=document.getElementById('ui');
 const button=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();b.blur()};ui.append(b);return b};

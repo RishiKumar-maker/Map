@@ -133,7 +133,7 @@ export function createSakura(L,terrain){
   const clusters=[cluster(phone?5:6,2,.2,.3),cluster(5,1,.25,.34),cluster(4,0,.36,.44)]; // near, mid, far
 
   const [hx,hz]=L.hero_weeping_sakura, spots=L.sakura.filter(([x,z])=>Math.hypot(x-hx,z-hz)>10);
-  const cells=new Map();
+  const cells=new Map(), k=L.sakura_scale||1, copies=k>1?3:1, shrink=k>1?1.7/k:1;
   const plant=(tree,list,size)=>{
     const wood=new THREE.InstancedMesh(tree.wood,bark,list.length);wood.castShadow=true;woods.add(wood);
     list.forEach(([x,z],i)=>{
@@ -141,16 +141,16 @@ export function createSakura(L,terrain){
       wood.setMatrixAt(i,o.matrix);
       const key=Math.floor(x/CELL)+','+Math.floor(z/CELL);
       if(!cells.has(key))cells.set(key,[]);
-      for(const p of tree.spots){
+      for(const s0 of tree.spots)for(let j=0;j<copies;j++){const p=j?s0.clone().add(V(rnd(1,-1),rnd(.7,-.7),rnd(1,-1))):s0;
         const n=p.clone().sub(tree.centre).normalize().add(V(rnd(.5,-.5),.5+rnd(.4,-.4),rnd(.5,-.5))).normalize();
         const q=new THREE.Quaternion().setFromUnitVectors(UP,n).multiply(new THREE.Quaternion().setFromAxisAngle(UP,rnd(6.3)));
-        const m=new THREE.Matrix4().compose(p,q,V(1,1,1).multiplyScalar(rnd(1.25,.8))).premultiply(o.matrix);
+        const m=new THREE.Matrix4().compose(p,q,V(1,1,1).multiplyScalar(rnd(1.25,.8)*shrink)).premultiply(o.matrix);
         cells.get(key).push({m,f:flexAt(p),c:Math.floor(rnd(PALETTE.length))});
       }
     });
   };
-  for(let v=0;v<3;v++)plant(grow(false),spots.filter((_,i)=>i%3===v),()=>rnd(1.5,1.2));
-  plant(grow(true),[[hx,hz]],()=>1.4);
+  for(let v=0;v<3;v++)plant(grow(false),spots.filter((_,i)=>i%3===v),()=>rnd(1.5,1.2)*k);
+  plant(grow(true),[[hx,hz]],()=>1.4*k);
 
   // one instanced mesh per ground cell, so off-screen cells are culled and distant ones simplified
   const lods=[];
@@ -169,7 +169,7 @@ export function createSakura(L,terrain){
   const pb=builder(.17);pb.flower(new THREE.Matrix4(),2,1);const petal=pb.done();
   const trees=[...spots,[hx,hz]], pick=hero=>hero?[hx,hz]:trees[Math.floor(rnd(trees.length))];
   const fallen=new THREE.InstancedMesh(petal,petalMaterial('sakura_fallen'),FALLEN);
-  for(let i=0;i<FALLEN;i++){const hero=i<FALLEN*.15,[tx,tz]=pick(hero), r=Math.sqrt(rnd())*(hero?12:7), a=rnd(6.3), x=tx+Math.cos(a)*r, z=tz+Math.sin(a)*r;
+  for(let i=0;i<FALLEN;i++){const hero=i<FALLEN*.15,[tx,tz]=pick(hero), r=Math.sqrt(rnd())*(hero?12:7)*k, a=rnd(6.3), x=tx+Math.cos(a)*r, z=tz+Math.sin(a)*r;
     o.position.set(x,terrain.height(x,z)+.04,z);o.rotation.set(0,rnd(6.3),0);o.scale.setScalar(rnd(1.2,.7));o.updateMatrix();
     fallen.setMatrixAt(i,o.matrix);fallen.setColorAt(i,color.set(PALETTE[i%PALETTE.length]))}
   fallen.receiveShadow=true;fallen.frustumCulled=false;fallen.name='sakura-fallen-petals';
@@ -182,9 +182,9 @@ export function createSakura(L,terrain){
     transformed.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*transformed.xy;
     transformed.yz=mat2(cos(a*.7),sin(a*.7),-sin(a*.7),cos(a*.7))*transformed.yz;`),PETALS);
   for(let i=0;i<PETALS;i++){const hero=i<PETALS*.15,[tx,tz]=pick(hero);
-    o.position.set(tx+rnd(6,-6),terrain.height(tx,tz),tz+rnd(6,-6));o.rotation.set(rnd(6.3),rnd(6.3),0);o.scale.setScalar(rnd(1.1,.7));o.updateMatrix();
+    o.position.set(tx+rnd(6,-6)*k,terrain.height(tx,tz),tz+rnd(6,-6)*k);o.rotation.set(rnd(6.3),rnd(6.3),0);o.scale.setScalar(rnd(1.1,.7));o.updateMatrix();
     falling.setMatrixAt(i,o.matrix);falling.setColorAt(i,color.set(PALETTE[i%PALETTE.length]));
-    seeds.set([hero?rnd(15,8):rnd(11,5),rnd()],i*2)}
+    seeds.set([(hero?rnd(15,8):rnd(11,5))*k,rnd()],i*2)}
   falling.frustumCulled=false;falling.name='sakura-falling-petals';falling.userData.noExport=true;
 
   fallen.userData.noReflect=falling.userData.noReflect=true;

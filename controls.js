@@ -20,13 +20,13 @@ export function createExplorer(camera,el,L,terrain){
     takeOver(){mode='fly';yaw=camera.rotation.y;pitch=camera.rotation.x},
     setMode(m){release();mode=m;if(m==='walk'){feet=terrain.height(pos.x,pos.z);if(feet<-1||blocked(pos.x,pos.z))spawn();else pos.y=feet+1.7}},
     shot(s){look=look||pos.clone();look.set(0,0,-30).applyQuaternion(camera.quaternion).add(pos);mode='shot';goal=s},
-    update(dt){const want=mode==='shot'?goal.fov||60:60;if(Math.abs(camera.fov-want)>.05){camera.fov+=(want-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix()}
+    update(dt){const want=mode==='shot'?goal.fov||camera.userData.fov||60:camera.userData.fov||60;if(Math.abs(camera.fov-want)>.05){camera.fov+=(want-camera.fov)*Math.min(1,dt*3);camera.updateProjectionMatrix()}
       if(mode==='shot'){const k=1-Math.exp(-2*dt),[a,b,c]=goal.pos,[x,y,z]=goal.look;
         pos.lerp({x:a,y:b,z:c},k);look.lerp({x,y,z},k);camera.lookAt(look);return}
       const down=(...c)=>c.some(n=>keys[n])?1:0, clamp=v=>Math.max(-1,Math.min(1,v));
       let f=down('KeyW','ArrowUp')-down('KeyS','ArrowDown'), r=down('KeyD','ArrowRight')-down('KeyA','ArrowLeft');
       for(const t of touches.values())if(t.stick){r+=clamp((t.x-t.sx)/50);f-=clamp((t.y-t.sy)/50)}
-      const v=(down('ShiftLeft','ShiftRight')?2.5:1)*(mode==='fly'?25:6)*dt;
+      const v=(down('ShiftLeft','ShiftRight')?2.5:1)*(mode==='fly'?30:3.5)*dt;
       const flat=mode==='fly'?Math.cos(pitch):1;
       const dx=(-Math.sin(yaw)*f*flat+Math.cos(yaw)*r)*v, dz=(-Math.cos(yaw)*f*flat-Math.sin(yaw)*r)*v;
       if(mode==='fly'){pos.x+=dx;pos.z+=dz;pos.y+=(Math.sin(pitch)*f+down('KeyE')-down('KeyQ'))*v;pos.y=Math.max(pos.y,terrain.height(pos.x,pos.z)+1)}
