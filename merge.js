@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {worldUV} from './pbr.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // size class of a part: 0 always drawn, 1 up to mid range, 2 close up only
 const size=new THREE.Vector3();
@@ -16,7 +17,7 @@ export function mergeStatic(root){
   root.traverse(o=>{if(!o.isMesh||o.isInstancedMesh)return;
     const d=detail(o), key=o.material.uuid+o.castShadow+d;
     if(!sets.has(key))sets.set(key,{mat:o.material,cast:o.castShadow,d,geos:[]});
-    sets.get(key).geos.push(o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)));old.push(o)});
+    const g=o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld));if(o.material.userData.tile)worldUV(g,o.material.userData.tile);sets.get(key).geos.push(g);old.push(o)});
   old.forEach(o=>o.removeFromParent());
   for(const {mat,cast,d,geos} of sets.values()){const m=new THREE.Mesh(mergeGeometries(geos),mat);m.castShadow=cast;m.receiveShadow=true;m.userData.detail=d;root.add(m)}
   return root;

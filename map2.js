@@ -1,6 +1,8 @@
 // Map 2 blockout: organic areas, curved walls, only the current area and its neighbours drawn.
 import * as THREE from 'three';
 import {M} from './materials.js';
+import {enhance,worldUV} from './pbr.js';
+import {createWater} from './water.js';
 import {createRig} from './lighting.js';
 import {temple} from './kit.js';
 import {greatBridge} from './great-bridge.js';
@@ -9,6 +11,10 @@ import {mergeStatic} from './merge.js';
 import {createSakura} from './vegetation.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {KINDS,SIZE} from './kinds.js';
+import {SERVICES} from './services.js';
+import {createSurface} from './surface.js';
+import {rock,pine,bamboo,mountains,koi} from './nature.js';
+import {createAir} from './air.js';
 import {createExplorer} from './controls.js';
 const L=await (await fetch('./layout2.json',{cache:'no-cache'})).json(), PI=Math.PI, {clamp}=THREE.MathUtils;
 function dist(x,z,line){let best=1e9;for(let i=1;i<line.length;i++){const [ax,az]=line[i-1],dx=line[i][0]-ax,dz=line[i][1]-az,
@@ -35,7 +41,11 @@ const MIX={1:['machiya','shop','kura'],2:['teahouse','azumaya','shop'],5:['azuma
   7:['teahouse','minka','azumaya'],8:['stall','machiya','yagura','shop','stall']};
 const REPLACE={townhouse:'machiya',storehouse:'kura',teahouse:'teahouse',shrine:'shrine',house:'minka'};
 const byKind={}, count={}, extra=[];
-for(const h of L.houses){const mix=MIX[h[3]]||['shrine','kura'], n=count[h[3]]=(count[h[3]]||0)+1, name=mix[n%mix.length];
+// one of each service, in a fitting area where possible; the rest are ordinary buildings
+const slot=new Map(), places=[];
+for(const [key,v] of Object.entries(SERVICES)){const open=L.houses.filter(h=>!slot.has(h)), h=open.find(h=>h[3]===v.area)||open[0];
+  if(h){slot.set(h,key);places.push({x:h[0],z:h[1],name:v.name,task:v.task});KINDS[key]=v.make;SIZE[key]=[15,11]}}
+for(const h of L.houses){const mix=MIX[h[3]]||['shrine','kura'], n=count[h[3]]=(count[h[3]]||0)+1, name=slot.get(h)||mix[n%mix.length];
   (byKind[name]??=[]).push(h);extra.push({x:h[0],z:h[1],rot:h[2],w:SIZE[name][0],d:SIZE[name][1],type:'house'})}
 for(const b of L.buildings)if(REPLACE[b.type])(byKind[REPLACE[b.type]]??=[]).push([b.x,b.z,b.rot,b.region]);
 const blocks=[...L.buildings,...extra];
@@ -47,19 +57,21 @@ function solid(x,z){
 const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,powerPreference:'high-performance'});
 renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(60,1,.3,1500);
-const setNight=createRig(scene,{sun:{compass_deg:255,elevation_deg:20},moon:{compass_deg:14,elevation_deg:17}});
+const sunRule={compass_deg:255,elevation_deg:20};
+const setNight=enhance(renderer,scene,createRig(scene,{sun:sunRule,moon:{compass_deg:14,elevation_deg:17}}));
 const add=o=>{scene.add(o);return o};
 // ground with painted paths, water and distant mountains
 const geo=new THREE.PlaneGeometry(400,400,220,220).rotateX(-PI/2), p=geo.attributes.position, col=[], c=new THREE.Color();
 for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),h=ground(x,z);p.setY(i,h);
   c.set(h<-1?'#5d5344':L.paths.some(l=>dist(x,z,l)<2.6)?'#c4a878':h>1?'#6f8c4c':'#83a05c');col.push(c.r,c.g,c.b)}
-geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.computeVertexNormals();
+geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.computeVertexNormals();worldUV(geo,5);
 add(new THREE.Mesh(geo,M.ground)).receiveShadow=true;
-add(new THREE.Mesh(new THREE.PlaneGeometry(400,400).rotateX(-PI/2),M.water)).position.y=-.7;
+const water=createWater({rules:{sun:sunRule},waterfall:[196,52],canal:L.canal},256);add(water.group);water.group.children[0].visible=false;
+const phone=matchMedia('(pointer:coarse)').matches, surface=createSurface(phone?384:768);add(surface.mesh);
+const fish=koi([...L.ponds_xzr,[L.bridges[0].x,L.bridges[0].z,11]]);add(fish.mesh);
+const air=createAir(L,sunRule,{compass_deg:14,elevation_deg:17},phone);add(air.group);
 add(new THREE.Mesh(new THREE.CircleGeometry(900,48).rotateX(-PI/2),M.outer)).position.y=-3;
-for(const [r,h,mat] of[[330,70,M.far1],[470,140,M.far2]]){const g=new THREE.CylinderGeometry(r,r,1,120,1,true),q=g.attributes.position;
-  for(let i=0;i<q.count;i++){const a=Math.atan2(q.getX(i),q.getZ(i));q.setY(i,q.getY(i)>0?h*(.55+.25*Math.sin(a*7)+.2*Math.sin(a*17+2)):-5)}
-  add(new THREE.Mesh(g,mat))}
+add(mountains());
 // walls: two instanced meshes for every segment
 const o=new THREE.Object3D(), H=L.wall_height;
 const instanced=(g,mat,n)=>{const m=add(new THREE.InstancedMesh(g,mat,n));m.castShadow=m.receiveShadow=true;return m};
@@ -68,6 +80,10 @@ L.walls.forEach(([[ax,az],[bx,bz]],i)=>{const x=(ax+bx)/2,z=(az+bz)/2,y=ground(x
   o.rotation.set(0,Math.atan2(bx-ax,bz-az),0);
   o.position.set(x,y+H/2,z);o.scale.set(1.1,H,len+.4);o.updateMatrix();body.setMatrixAt(i,o.matrix);
   o.position.y=y+H+.2;o.scale.set(2.1,.45,len+.6);o.updateMatrix();cap.setMatrixAt(i,o.matrix)});
+const foot=instanced(unit,M.stone,L.walls.length), posts=instanced(unit,M.wood2,Math.ceil(L.walls.length/3));
+L.walls.forEach(([[ax,az],[bx,bz]],i)=>{const x=(ax+bx)/2,z=(az+bz)/2,y=ground(x,z),len=Math.hypot(bx-ax,bz-az);
+  o.rotation.set(0,Math.atan2(bx-ax,bz-az),0);o.position.set(x,y+.8,z);o.scale.set(1.7,1.6,len+.5);o.updateMatrix();foot.setMatrixAt(i,o.matrix);
+  if(i%3===0){o.position.set(ax,ground(ax,az)+H/2+.3,az);o.scale.set(1.8,H+.6,1);o.updateMatrix();posts.setMatrixAt(i/3,o.matrix)}});
 // buildings, merged per area so a whole area can be switched off
 const ID={gate:'GATE',sanmon:'SANMON',great_hall:'HALL',pagoda:'PAGODA',residence:'R1',pavilion:'PAV'};
 const areas=Object.fromEntries(L.regions.map(r=>[r.id,new THREE.Group()])), landmarks=new THREE.Group();
@@ -106,11 +122,22 @@ for(let i=1;i<L.canal.path.length&&!wheel;i++){const [ax,az]=L.canal.path[i-1],[
     for(let k=0;k<12;k++){const a=k*PI/6;part(new THREE.BoxGeometry(1.9,.14,1.1),0,Math.cos(a)*4.1,Math.sin(a)*4.1,a+PI/2);if(k<6)part(new THREE.BoxGeometry(.25,8,.25),0,0,0,a)}
     wheel.position.set(cx+nx*4.6*side,2.6,cz+nz*4.6*side);wheel.rotation.order='YXZ';wheel.rotation.y=Math.atan2(bx-ax,bz-az);add(wheel)}}
 const cone=(r,h,n,x,y,z)=>new THREE.ConeGeometry(r,h,n).translate(x,y,z), many=(n,f)=>mergeGeometries(Array.from({length:n},(_,i)=>f(i)));
-scatter(many(3,i=>cone(2.6-i*.6,3.2,7,0,3+i*1.7,0)).scale(1.8,1.8,1.8),M.pine,L.pines);
-scatter(new THREE.CylinderGeometry(.25,.4,2.4,6).translate(0,1.2,0).scale(1.8,1.8,1.8),M.bark,L.pines,1);
-scatter(many(7,i=>new THREE.CylinderGeometry(.08,.11,7,5).translate(Math.cos(i*2.4)*i*.22,3.5,Math.sin(i*2.4)*i*.22)).scale(1.5,1.5,1.5),M.bush,L.bamboo);
-scatter(many(16,i=>cone(.55,1.3,4,Math.cos(i*2.4)*(.4+i%4*.4),5+i%5*.6,Math.sin(i*2.4)*(.4+i%4*.4))).scale(1.5,1.5,1.5),M.moss,L.bamboo);
-scatter(new THREE.IcosahedronGeometry(1,1).scale(1.4,.9,1.4).translate(0,.6,0),M.bush,L.shrubs);
+const tree=pine(), cane=bamboo(), leaf=M.bush.clone();leaf.side=THREE.DoubleSide;
+scatter(tree.wood,M.bark,L.pines,1);scatter(tree.leaves,M.pine,L.pines);
+scatter(cane.wood,M.bush,L.bamboo);scatter(cane.leaves,leaf,L.bamboo);
+scatter(rock(1,1.5,1,1.5).translate(0,.7,0),M.bush,L.shrubs);
+// rocks edge the water, stepping stones pave the paths
+const stones=[[],[],[]], slabs=[], P=L.canal.path, W=L.canal.width/2;
+const clearOfBridges=(x,z)=>L.bridges.every(b=>Math.hypot(x-b.x,z-b.z)>b.width/2+4);
+let n=0;const lay=(x,z)=>{if(clearOfBridges(x,z))stones[n%3].push([x,z,n*137%360,regionAt(x,z)]);n++};
+for(let i=1;i<P.length;i++){const [ax,az]=P[i-1],dx=P[i][0]-ax,dz=P[i][1]-az,len=Math.hypot(dx,dz);
+  for(let d=0;d<len;d+=2.2)for(const s of[-1,1]){const off=(W-.4+(n%4)*.15)*s;lay(ax+dx*d/len-dz/len*off,az+dz*d/len+dx/len*off)}}
+for(const [cx,cz,r] of L.ponds_xzr)for(let a=0;a<6.28;a+=2.2/r)lay(cx+Math.cos(a)*(r-.4),cz+Math.sin(a)*(r-.4));
+stones.forEach((list,i)=>scatter(rock(i*2+2,1.4,.95,1.4).translate(0,.8,0),M.rock,list));
+for(const p of L.paths)for(let i=1;i<p.length;i++){const [ax,az]=p[i-1],dx=p[i][0]-ax,dz=p[i][1]-az,len=Math.hypot(dx,dz);
+  for(let d=0;d<len;d+=1.7){const side=Math.sin(d*3+i)*.9,x=ax+dx*d/len-dz/len*side,z=az+dz*d/len+dx/len*side;
+    if(ground(x,z)>-1&&height(x,z)===ground(x,z))slabs.push([x,z,(d*97)%360,regionAt(x,z)])}}
+scatter(new THREE.CylinderGeometry(.95,1.05,.16,7).translate(0,.05,0),M.paving,slabs,1);
 scatter(new THREE.BoxGeometry(14,.2,10).translate(0,.1,0),M.moss,L.paddies);
 scatter(many(54,i=>cone(.22,.6,4,-5.6+(i%9)*1.4,.5,-3.75+Math.floor(i/9)*1.5)),M.bush,L.paddies,1);
 scatter(mergeGeometries([new THREE.CylinderGeometry(.2,.3,1.1,6).translate(0,.55,0),cone(.7,.45,6,0,1.77,0)]),M.rock,L.lamps,1);
@@ -125,7 +152,7 @@ const explorer=createExplorer(camera,renderer.domElement,{rules:{spawn:[0,197]},
 const ui=document.getElementById('ui'), button=(label,fn)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{fn();b.blur()};ui.append(b)};
 let night=false,frame=0,frames=0,since=performance.now();
 button('Walk',()=>explorer.setMode('walk'));button('Fly',()=>explorer.setMode('fly'));shots.forEach(s=>button(s.name,()=>explorer.shot(s)));
-button('Day / Night',()=>{setNight(night=!night);frame=0;renderer.shadowMap.needsUpdate=true});
+button('Day / Night',()=>{setNight(night=!night,surface);air.night(night);frame=0;renderer.shadowMap.needsUpdate=true});
 button('Map 1',()=>location.search='');
 const hud=document.body.appendChild(document.createElement('div'));
 hud.style.cssText='position:fixed;right:8px;bottom:12vh;max-width:70vw;background:#0008;color:#fff;padding:4px 8px;border-radius:6px;pointer-events:none';
@@ -133,12 +160,13 @@ const resize=()=>{renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));render
 addEventListener('resize',resize);resize();setTimeout(()=>document.getElementById('hint').hidden=true,8000);
 const clock=new THREE.Clock();
 renderer.setAnimationLoop(()=>{
-  const dt=Math.min(clock.getDelta(),.05);explorer.update(dt);sakura.update(dt,camera);if(wheel)wheel.rotation.x+=dt*.6;
+  const dt=Math.min(clock.getDelta(),.05);explorer.update(dt);water.update(dt);surface.update(dt);fish.update(dt);air.update(dt);sakura.update(dt,camera);if(wheel)wheel.rotation.x+=dt*.6;
   const here=regionAt(camera.position.x,camera.position.z), all=frame++<2||camera.position.y>35; // first frames draw all for shadows
   for(const id in areas)areas[id].visible=all||near[here].has(+id);
   for(const m of items){const u=m.userData;m.visible=all||u.area===here||(!u.detail&&near[here].has(u.area))}
   renderer.render(scene,camera);
   frames++;const now=performance.now();
   if(now-since>1000){const r=L.regions.find(r=>r.id===here);
-    hud.textContent=`${r.name}: ${r.objective} · ${Math.round(frames*1000/(now-since))} fps · ${Math.round(renderer.info.render.triangles/1000)}k triangles`;frames=0;since=now}
+    const q=places.find(q=>Math.hypot(camera.position.x-q.x,camera.position.z-q.z)<18);
+    hud.textContent=`${q?q.name+': '+q.task:r.name+': '+r.objective} · ${Math.round(frames*1000/(now-since))} fps · ${Math.round(renderer.info.render.triangles/1000)}k triangles`;frames=0;since=now}
 });

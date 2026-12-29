@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {M} from './materials.js';
+import {enhance,worldUV} from './pbr.js';
 import {createRig} from './lighting.js';
 import {createTerrain} from './terrain.js';
 import {createSakura} from './vegetation.js';
@@ -18,8 +19,9 @@ const phone=matchMedia('(pointer:coarse)').matches;
 const renderer=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,powerPreference:'high-performance'});
 renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
 const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(60,1,.3,1500);
-const setNight=createRig(scene,L.rules);
+const setNight=enhance(renderer,scene,createRig(scene,L.rules));
 const terrain=createTerrain(L), ground=mergeStatic(terrain.group);
+terrain.tiles.traverse(o=>o.isMesh&&worldUV(o.geometry,5));
 const complex=createComplex(L,terrain), court=mergeStatic(complex.group);
 const details=createDetails(L,terrain), sakura=createSakura(L,terrain);
 const water=createWater(L,phone?512:1024);

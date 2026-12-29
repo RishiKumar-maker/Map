@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {Water} from 'three/addons/objects/Water.js';
 import {M} from './materials.js';
 function canvasTexture(size,paint){const c=document.createElement('canvas');c.width=c.height=size;paint(c.getContext('2d'),size);return new THREE.CanvasTexture(c)}
-function ripples(){const t=canvasTexture(256,(g,n)=>{const img=g.createImageData(n,n),waves=[[3,1],[-2,5],[7,-4],[5,8],[-11,3]];
+export function ripples(){const t=canvasTexture(256,(g,n)=>{const img=g.createImageData(n,n),waves=[[3,1],[-2,5],[7,-4],[5,8],[-11,3]];
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){let dx=0,dy=0;for(const [a,b] of waves){const c=Math.cos((a*x+b*y)*2*Math.PI/n)/Math.hypot(a,b)*.35;dx+=c*a;dy+=c*b}
     const l=Math.hypot(dx,dy,2);img.data.set([128-dx/l*127,128-dy/l*127,128+2/l*127,255],(y*n+x)*4)}
   g.putImageData(img,0,0)});t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
